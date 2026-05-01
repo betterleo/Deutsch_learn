@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <!-- 核心移动端适配标签 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>德语句子批量识别 - Ollama</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 12px;
+        }
+        .container { max-width: 100%; margin: 0 auto; }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+            margin-bottom: 16px;
+        }
+        h1 { color: #333; margin-bottom: 16px; font-size: 22px; text-align: center; }
+        .nav-bar { margin-bottom: 16px; text-align: center; }
+        .nav-bar a {
+            margin: 0 8px;
+            color: #667eea;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 15px;
+        }
+        .nav-bar a:hover { text-decoration: underline; }
+
+        .upload-section {
+            border: 3px dashed #ccc;
+            border-radius: 12px;
+            padding: 30px 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .upload-section:hover, .upload-section.dragover {
+            background: #e8f4f8;
+            border-color: #667eea;
+        }
+        .upload-section.active {
+            border-color: #10b981;
+            background: #f0fdf4;
+        }
+        .upload-icon { font-size: 40px; color: #667eea; margin-bottom: 8px; }
+        .upload-text { font-size: 16px; color: #555; margin-bottom: 4px; }
+        .upload-subtext { font-size: 12px; color: #999; padding: 0 10px; text-align: center; }
+
+        #fileInput { display: none !important; }
+
+        .btn {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: none;
+            margin: 4px;
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        .btn-primary { background: #10b981; }
+        .btn-danger { background: #ef4444; }
+        .btn-retry { background: #ff9500; padding: 5px 10px; font-size: 12px; }
+
+        .result-section { margin-top: 16px; display: none; }
+        .result-section.show { display: block; }
+        /* 移动端单列布局 */
+        .result-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 16px; }
+        .result-card {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        .result-card.success { border-left-color: #10b981; background: #f0fdf4; }
+        .result-card.error { border-left-color: #ef4444; background: #fef2f2; }
+        .result-title { font-weight: bold; margin-bottom: 8px; font-size: 14px; }
+        .german-text {
+            background: #fff;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+            line-height: 1.7;
+            color: #222;
+            white-space: pre-wrap;
+            margin-bottom:6px;
+            font-size: 15px;
+        }
+        .chinese-text {
+            background: #f0f7ff;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #d7e3fc;
+            line-height:1.7;
+            color:#333;
+            white-space:pre-wrap;
+            font-size: 14px;
+        }
+        .error-box {
+            color: #e74c3c;
+            background: #ffe6e6;
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 10px;
+            display: none;
+        }
+        .error-box.show { display: block; }
+
+        .loading { display: none; margin-top: 16px; text-align: center; }
+        .loading.show { display: block; }
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 8px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .progress-box { background: #e8f4f8; padding: 12px; border-radius: 8px; margin-bottom: 16px; }
+        .progress-bar { height: 6px; background: #ddd; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; background: #667eea; width: 0; transition: width 0.3s; }
+        .info-box { background: #e8f4f8; padding: 12px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
+        .tips-box {
+            background: #fff3cd;
+            color: #856404;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            border: 1px solid #ffeeba;
+            font-size: 12px;
+        }
+        footer { text-align: center; margin-top: 16px; color: #777; font-size: 12px; }
+        .stats { display: flex; gap: 10px; margin-top: 12px; justify-content: space-around; }
+        .stat-item { text-align: center; padding: 8px; background: #f8f9fa; border-radius: 6px; flex: 1; }
+        .stat-value { font-size: 20px; font-weight: bold; color: #667eea; }
+        .stat-label { font-size: 11px; color: #666; }
+        .file-count { color: #999; font-size: 12px; margin-top: 8px; text-align: center; }
+        .result-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .action-btn { padding: 6px 10px; border-radius: 4px; border: none; cursor: pointer; font-size: 12px; }
+        .copy-btn { background: #667eea; color: white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="nav-bar">
+                <a href="/" style="text-decoration:underline">首页识别</a>
+                <a href="/sentence-list">句子词库</a>
+            </div>
+            <h1>🇩🇪 德语句子识别</h1>
+
+            <div class="info-box">
+                <strong>说明：</strong>识别德语图片，自动存档词库，失败可单点重试
+            </div>
+
+            <div class="tips-box">
+                💡 上传德语图片，自动纠错翻译并入库，可在句子库复习学习
+            </div>
+
+            <div class="progress-box">
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="processed-count">0</div>
+                        <div class="stat-label">已处理</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="success-count">0</div>
+                        <div class="stat-label">成功</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="error-count">0</div>
+                        <div class="stat-label">失败</div>
+                    </div>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-bar-fill" id="progressBar"></div>
+                </div>
+                <div class="file-count" id="fileCount">等待上传图片...</div>
+            </div>
+
+            <div class="upload-section" id="uploadSection">
+                <div class="upload-icon">📷</div>
+                <div class="upload-text" id="uploadText">点击上传图片</div>
+                <div class="upload-subtext" id="uploadSubtext">批量识别、自动存档、手机适配学习</div>
+                <input type="file" id="fileInput" accept="image/*" multiple hidden>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <div style="font-size:13px">AI识别中，请稍候...</div>
+            </div>
+
+            <div class="error-box" id="errorBox"></div>
+
+            <div class="result-section" id="resultBox">
+                <div style="margin-bottom: 12px; font-weight: bold; color: #333; font-size:15px">识别结果（可直接背诵学习）</div>
+                <div class="result-grid" id="resultGrid"></div>
+
+                <div style="margin-top: 16px; text-align: center;">
+                    <button class="btn btn-primary" onclick="location.reload()">重新上传</button>
+                    <button class="btn" onclick="downloadAll()">导出文本</button>
+                </div>
+            </div>
+
+            <footer>
+                <p>德语随身学习工具｜手机适配版</p>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        const elements = {
+            uploadSection: document.getElementById('uploadSection'),
+            fileInput: document.getElementById('fileInput'),
+            loading: document.getElementById('loading'),
+            errorBox: document.getElementById('errorBox'),
+            resultBox: document.getElementById('resultBox'),
+            resultGrid: document.getElementById('resultGrid'),
+            processedCount: document.getElementById('processed-count'),
+            successCount: document.getElementById('success-count'),
+            errorCount: document.getElementById('error-count')
+        };
+
+        let uploadedFiles = [];
+
+        elements.uploadSection.onclick = function() {
+            elements.fileInput.click();
+        }
+
+        function handleUpload(files) {
+            if (files.length === 0) {
+                showError('未选择任何文件');
+                return;
+            }
+
+            const validFiles = Array.from(files).filter(file => {
+                const ext = file.name.split('.').pop().toLowerCase();
+                return ['jpg','jpeg','png','webp'].includes(ext);
+            }).slice(0,100);
+
+            if(validFiles.length === 0) return showError('仅支持图片格式');
+
+            elements.uploadSection.innerHTML = `
+                <div class="upload-icon">📤</div>
+                <div class="upload-text">已选 ${validFiles.length} 张图片</div>
+            `;
+
+            uploadedFiles = validFiles;
+            setTimeout(startUpload, 200);
+        }
+
+        elements.uploadSection.addEventListener('dragover', e=>{
+            e.preventDefault();
+            elements.uploadSection.classList.add('dragover');
+        });
+        elements.uploadSection.addEventListener('dragleave', ()=>elements.uploadSection.classList.remove('dragover'));
+        elements.uploadSection.addEventListener('drop', e=>{
+            e.preventDefault();
+            elements.uploadSection.classList.remove('dragover');
+            handleUpload(e.dataTransfer.files);
+        });
+
+        elements.fileInput.addEventListener('change', e=>handleUpload(e.target.files));
+
+        window.startUpload = function(){
+            elements.loading.classList.add('show');
+            elements.errorBox.classList.remove('show');
+            elements.resultBox.classList.remove('show');
+            elements.uploadSection.style.display = 'none';
+
+            const formData = new FormData();
+            uploadedFiles.forEach(file=>formData.append("file", file));
+
+            fetch('/upload', {method:"POST", body:formData})
+            .then(res=>{
+                if(!res.ok) throw new Error(res.status);
+                return res.json();
+            })
+            .then(data=>{
+                if(data.error) throw new Error(data.error);
+                displayResults(data.results);
+                elements.processedCount.innerText = data.uploaded_count;
+                elements.successCount.innerText = data.success_count;
+                elements.errorCount.innerText = data.error_count;
+            })
+            .catch(err=>{
+                showError("上传失败："+err.message);
+            })
+            .finally(()=>{
+                elements.loading.classList.remove('show');
+                elements.uploadSection.style.display = 'flex';
+            })
+        }
+
+        function showError(msg){
+            elements.errorBox.innerText = msg;
+            elements.errorBox.classList.add('show');
+            setTimeout(()=>elements.errorBox.classList.remove('show'),3000);
+        }
+
+        function displayResults(results){
+            elements.resultGrid.innerHTML = "";
+            results.forEach(item=>{
+                const ok = !item.error;
+                const card = document.createElement("div");
+                card.className = `result-card ${ok?'success':'error'}`;
+                card.innerHTML = `
+                    <div class="result-title">${ok?'✅':'❌'} ${item.original_name}</div>
+                    ${ok ? `
+                    <div class="german-text"><strong>德语：</strong>${item.result}</div>
+                    <div class="chinese-text"><strong>中文：</strong>${item.chinese}</div>
+                    <div class="result-actions" style="margin-top:8px">
+                        <button class="action-btn copy-btn" onclick="copyText(\`德语：${item.result}\n中文：${item.chinese}\`)>📋 复制背诵</button>
+                    </div>
+                    `:`
+                    <div class="german-text" style="color:red">${item.error}</div>
+                    <div class="result-actions" style="margin-top:8px">
+                        <button class="action-btn btn-retry" onclick="retrySingleImage('${item.original_name}')">🔄 重试识别</button>
+                    </div>
+                    `}
+                `;
+                elements.resultGrid.appendChild(card);
+            })
+            elements.resultBox.classList.add("show");
+        }
+
+        window.retrySingleImage = function(filename){
+            const btn = event.target;
+            btn.disabled = true;
+            btn.innerText = "重试中";
+            fetch("/retry-image",{
+                method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({filename:filename})
+            })
+            .then(res=>res.json())
+            .then(data=>{
+                if(data.error){
+                    showError("重试失败："+data.error);
+                    btn.disabled = false;
+                    btn.innerText = "🔄 重试";
+                    return;
+                }
+                showError("识别成功！已入库");
+                location.reload();
+            })
+            .catch(()=>{
+                showError("请求异常");
+                btn.disabled = false;
+                btn.innerText = "🔄 重试";
+            })
+        }
+
+        window.copyText = function(text){
+            navigator.clipboard.writeText(text).then(()=>alert("复制成功，可粘贴背诵"))
+        }
+
+        window.downloadAll = function(){
+            let text = "德语学习词汇｜识别结果存档\n====================\n\n";
+            document.querySelectorAll(".result-card").forEach(card=>{
+                text += card.querySelector(".result-title").innerText + "\n";
+                text += card.querySelector(".german-text").innerText + "\n";
+                if(card.querySelector(".chinese-text")){
+                    text += card.querySelector(".chinese-text").innerText + "\n";
+                }
+                text += "\n";
+            })
+            const blob = new Blob([text], {type:"text/plain"});
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "德语学习词汇.txt";
+            a.click();
+        }
+
+        fetch("/health")
+    </script>
+</body>
+</html>

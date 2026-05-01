@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <!-- 移动端核心适配 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>德语句子词库｜手机学习版</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 12px;
+        }
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+        }
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 16px;
+            font-size: 22px;
+            text-align: center;
+        }
+        .nav-bar {
+            margin-bottom: 16px;
+            text-align: center;
+        }
+        .nav-bar a {
+            margin: 0 8px;
+            color: #667eea;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 15px;
+        }
+        .nav-bar a:hover {
+            text-decoration: underline;
+        }
+
+        /* 全局统一左右分栏，手机/桌面全部生效，不再切换上下布局 */
+        .flex-wrap {
+            display: flex;
+            gap: 16px;
+            margin-top: 16px;
+            height: calc(100vh - 220px);
+            min-height: 350px;
+        }
+
+        /* 左侧列表容器（支持收缩，收缩后保留宽度放置展开按钮） */
+        .sidebar-wrap {
+            position: relative;
+            transition: all 0.3s ease;
+            width: 320px;
+            flex-shrink: 0;
+        }
+        /* 修复：收缩后不彻底宽度归零，保留按钮区域，可正常点击展开 */
+        .sidebar-wrap.collapsed {
+            width: 24px;
+            overflow: visible;
+        }
+
+        /* 收缩展开按钮：常驻悬浮，永远可见 */
+        .toggle-btn {
+            position: absolute;
+            right: -12px;
+            top: 10px;
+            width: 24px;
+            height: 48px;
+            background: #667eea;
+            color: #fff;
+            border: none;
+            border-radius: 0 6px 6px 0;
+            cursor: pointer;
+            z-index: 10;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        .list-box {
+            border: 1px solid #eee;
+            border-radius: 10px;
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        /* 右侧预览区域自适应占满剩余宽度 */
+        .preview-box {
+            flex: 1;
+            border: 1px solid #eee;
+            border-radius: 10px;
+            padding: 12px;
+            height: 100%;
+            overflow-y: auto;
+            min-height: 300px;
+        }
+
+        .list-item {
+            padding: 12px;
+            border-bottom: 1px solid #f5f5f5;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .list-item:active {
+            background: #e0e7ff;
+        }
+        .list-item.active {
+            background: #667eea;
+            color: white;
+        }
+        .empty-tip {
+            padding: 30px 12px;
+            text-align: center;
+            color: #999;
+            font-size: 14px;
+        }
+        .img-preview {
+            max-width: 100%;
+            height: 400px;
+            border-radius: 8px;
+            border: 1px solid #eee;
+            margin-top: 12px;
+            object-fit: contain;
+            cursor: zoom-in;
+        }
+        .text-block {
+            margin: 10px 0;
+            line-height: 1.8;
+        }
+        .german-block {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+        .chinese-block {
+            background: #f0f7ff;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .btn {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+        .btn:disabled{
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        .btn-refresh {
+            background: #ff9500;
+            color: white;
+            width: 100%;
+        }
+        .btn-audio {
+            background: #22c55e;
+            color: #fff;
+        }
+        .btn-audio-slow {
+            background: #0ea5e9;
+            color: #fff;
+        }
+        .btn-audio-regen {
+            background: #f97316;
+            color: #fff;
+        }
+        .audio-btn-group {
+            margin-top: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+        /* 音色选择下拉框样式 */
+        .speaker-select {
+            padding: 6px 8px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        /* 图片放大弹窗样式 */
+        .img-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .img-modal img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        .img-modal.show {
+            display: flex;
+        }
+
+        /* 滚动条美化，手机更精致 */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 4px;
+        }
+
+        /* 删除手机上下布局媒体查询，全局统一左右分栏 */
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="nav-bar">
+                <a href="/">首页识别</a>
+                <a href="/sentence-list" style="text-decoration:underline">句子词库</a>
+            </div>
+            <h1>📚 德语学习词库</h1>
+
+            <div class="flex-wrap">
+                <!-- 左侧可收缩侧边栏 -->
+                <div class="sidebar-wrap" id="sidebarWrap">
+                    <button class="toggle-btn" id="toggleBtn" onclick="toggleSidebar()">≪</button>
+                    <div class="list-box" id="listBox">
+                        {% if sentences %}
+                            {% for item in sentences %}
+                            <div class="list-item"
+                                 data-id="{{ item.id }}"
+                                 data-img="{{ item.image_name }}"
+                                 data-ger="{{ item.german_sentence }}"
+                                 data-chn="{{ item.chinese_meaning }}"
+                                 data-audio="{{ item.audio_name }}"
+                                 onclick="switchItem(this)">
+                                <div><strong>ID: {{ item.id }}</strong></div>
+                                <div style="font-size:13px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px">{{ item.german_sentence }}</div>
+                                <div style="font-size:11px;color:#999;margin-top:4px">{{ item.create_time }}</div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="empty-tip">暂无词汇，上传图片识别后自动入库学习</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- 右侧内容展示区 -->
+                <div class="preview-box" id="previewBox">
+                    <div class="empty-tip" id="previewTip">点击左侧词汇，查看双语释义、原图、更新学习</div>
+                    <div id="previewContent" style="display:none">
+                        <div class="text-block german-block">
+                            <strong>🇩🇪 德语：</strong>
+                            <p id="showGer"></p>
+                            <!-- 语音按钮组 + 音色选择下拉框 -->
+                            <div class="audio-btn-group" id="audioBtnGroup"></div>
+                        </div>
+                        <div class="text-block chinese-block">
+                            <strong>🇨🇳 释义：</strong>
+                            <p id="showChn"></p>
+                        </div>
+                        <button class="btn btn-refresh" id="regenBtn" onclick="reGenerateAI()">🔄 AI重新纠错更新</button>
+                        <img class="img-preview" id="showImg" src="" alt="原图预览" onclick="openImgModal(this.src)">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片放大弹窗组件 -->
+    <div class="img-modal" id="imgModal" onclick="closeImgModal()">
+        <img id="modalImg" src="" alt="放大图片">
+    </div>
+
+    <script>
+        // 全局变量前置定义，解决函数未挂载报错
+        let nowData = {};
+        let listScrollTop = 0;
+        let sidebarCollapsed = false;
+        let currentAudio = null;
+        // 修复语法错误：使用json过滤器安全渲染数组，避免&转义字符报错
+        const speakerList = {{ speaker_list|tojson }};
+        const defaultSpeaker = {{ default_speaker|tojson }};
+
+        // 所有全局函数前置声明，彻底解决 switchItem is not defined
+        function toggleSidebar(){}
+        function switchItem(dom){}
+        function renderAudioBtn(){}
+        function generateAudio(){}
+        function playNormalAudio(){}
+        function playSlowAudio(){}
+        function regenerateAudio(){}
+        function reGenerateAI(){}
+        function openImgModal(src){}
+        function closeImgModal(){}
+
+        // 监听列表滚动，实时保存位置
+        const listBox = document.getElementById('listBox');
+        listBox.addEventListener('scroll', function(){
+            listScrollTop = this.scrollTop;
+        })
+
+        // 侧边栏收缩展开切换（纯手动控制，无自动触发）
+        toggleSidebar = function(){
+            const sidebar = document.getElementById('sidebarWrap');
+            const btn = document.getElementById('toggleBtn');
+            sidebarCollapsed = !sidebarCollapsed;
+            if(sidebarCollapsed){
+                sidebar.classList.add('collapsed');
+                btn.innerText = '≫';
+            }else{
+                sidebar.classList.remove('collapsed');
+                btn.innerText = '≪';
+                // 展开后还原上次滚动位置，无页面偏移
+                setTimeout(()=>{
+                    listBox.scrollTop = listScrollTop;
+                },50)
+            }
+        }
+
+        // 切换选中条目，仅展示内容，不自动收起侧边栏
+        switchItem = function(dom){
+            // 切换句子暂停上一条语音
+            if(currentAudio){
+                currentAudio.pause();
+                currentAudio = null;
+            }
+
+            // 保存当前滚动位置
+            listScrollTop = listBox.scrollTop;
+
+            document.querySelectorAll(".list-item").forEach(el=>el.classList.remove("active"));
+            dom.classList.add("active");
+
+            nowData = {
+                id: dom.dataset.id,
+                img: dom.dataset.img,
+                ger: dom.dataset.ger,
+                chn: dom.dataset.chn,
+                audio: dom.dataset.audio
+            }
+
+            document.getElementById("previewTip").style.display = "none";
+            document.getElementById("previewContent").style.display = "block";
+            document.getElementById("showImg").src = `/uploads/${nowData.img}`;
+            document.getElementById("showGer").innerText = nowData.ger;
+            document.getElementById("showChn").innerText = nowData.chn;
+
+            // 渲染语音按钮
+            renderAudioBtn();
+        }
+
+        // 语音按钮渲染逻辑（新增音色下拉选择）
+        renderAudioBtn = function(){
+            const group = document.getElementById("audioBtnGroup");
+            group.innerHTML = "";
+            // 构建音色下拉框
+            let selectHtml = `<select class="speaker-select" id="speakerSelect">`;
+            speakerList.forEach(sp => {
+                selectHtml += `<option value="${sp}" ${sp === defaultSpeaker ? 'selected' : ''}>${sp}</option>`;
+            });
+            selectHtml += `</select>`;
+
+            const hasAudio = nowData.audio && nowData.audio.trim() !== "";
+
+            if(!hasAudio){
+                // 无语音：音色选择 + 生成按钮
+                group.innerHTML = selectHtml + `<button class="btn btn-audio" onclick="generateAudio()">🔊 生成德语语音</button>`;
+            }else{
+                // 有语音：音色选择 + 全套播放、重生成按钮
+                group.innerHTML = selectHtml + `
+                    <button class="btn btn-audio" onclick="playNormalAudio()">▶️ 正常播放</button>
+                    <button class="btn btn-audio-slow" onclick="playSlowAudio()">⏱️ 慢速播放(0.75倍)</button>
+                    <button class="btn btn-audio-regen" onclick="regenerateAudio()">🔁 重新生成语音</button>
+                `;
+            }
+        }
+
+        // 首次生成语音
+        generateAudio = function(){
+            if(!nowData.id || !nowData.ger) return alert("句子数据异常");
+            // 获取选中的音色
+            const selectDom = document.getElementById("speakerSelect");
+            const chooseSpeaker = selectDom.value;
+
+            const group = document.getElementById("audioBtnGroup");
+            group.innerHTML = `<button class="btn btn-audio" disabled>语音生成中...</button>`;
+
+            fetch("/generate-audio",{
+                method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body: JSON.stringify({
+                    id: nowData.id,
+                    sentence: nowData.ger,
+                    speaker: chooseSpeaker
+                })
+            })
+            .then(res=>res.json())
+            .then(data=>{
+                if(data.error){
+                    alert("生成失败：" + data.error);
+                    renderAudioBtn();
+                    return;
+                }
+                alert("✅ 语音生成成功！");
+                nowData.audio = data.audio_name;
+                renderAudioBtn();
+            })
+            .catch(()=>{
+                alert("语音生成请求异常");
+                renderAudioBtn();
+            })
+        }
+
+        // 正常速度播放
+        playNormalAudio = function(){
+            if(currentAudio) currentAudio.pause();
+            const audioUrl = `/uploads/${nowData.audio}`;
+            currentAudio = new Audio(audioUrl);
+            currentAudio.playbackRate = 1.0;
+            currentAudio.play();
+        }
+
+        // 0.75倍慢速播放
+        playSlowAudio = function(){
+            if(currentAudio) currentAudio.pause();
+            const audioUrl = `/uploads/${nowData.audio}`;
+            currentAudio = new Audio(audioUrl);
+            currentAudio.playbackRate = 0.75;
+            currentAudio.play();
+        }
+
+        // 重新生成语音（删除旧语音）
+        regenerateAudio = function(){
+            if(!confirm("确定重新生成语音？将会替换当前已有的语音文件")) return;
+            const selectDom = document.getElementById("speakerSelect");
+            const chooseSpeaker = selectDom.value;
+
+            const group = document.getElementById("audioBtnGroup");
+            group.innerHTML = `<button class="btn btn-audio-regen" disabled>重新生成中...</button>`;
+
+            fetch("/regenerate-audio",{
+                method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body: JSON.stringify({
+                    id: nowData.id,
+                    sentence: nowData.ger,
+                    old_audio: nowData.audio,
+                    speaker: chooseSpeaker
+                })
+            })
+            .then(res=>res.json())
+            .then(data=>{
+                if(data.error){
+                    alert("重新生成失败：" + data.error);
+                    renderAudioBtn();
+                    return;
+                }
+                alert("✅ 语音重新生成成功！");
+                nowData.audio = data.audio_name;
+                renderAudioBtn();
+            })
+            .catch(()=>{
+                alert("请求异常");
+                renderAudioBtn();
+            })
+        }
+
+        // AI重新纠错更新句子
+        reGenerateAI = function(){
+            if(!nowData.id) return alert("请先选择词汇");
+            const btn = document.getElementById("regenBtn");
+            btn.disabled = true;
+            btn.innerText = "AI纠错中...";
+
+            fetch("/regenerate-sentence",{
+                method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body: JSON.stringify({
+                    id: nowData.id,
+                    image_name: nowData.img
+                })
+            })
+            .then(res=>res.json())
+            .then(data=>{
+                if(data.error){
+                    alert("更新失败：" + data.error);
+                    btn.disabled = false;
+                    btn.innerText = "🔄 AI重新纠错更新";
+                    return;
+                }
+                alert("✅ 词汇纠错更新成功，可重新背诵！");
+                location.reload();
+            })
+            .catch(()=>{
+                alert("请求异常！");
+                btn.disabled = false;
+                btn.innerText = "🔄 AI重新纠错更新";
+            })
+        }
+
+        // 打开图片放大弹窗
+        openImgModal = function(src){
+            if(!src) return;
+            const modal = document.getElementById("imgModal");
+            const modalImg = document.getElementById("modalImg");
+            modalImg.src = src;
+            modal.classList.add("show");
+        }
+
+        // 关闭图片放大弹窗
+        closeImgModal = function(){
+            document.getElementById("imgModal").classList.remove("show");
+        }
+
+        // 页面加载还原滚动位置
+        window.onload = function(){
+            listBox.scrollTop = listScrollTop;
+        }
+    </script>
+</body>
+</html>
